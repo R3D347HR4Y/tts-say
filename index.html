@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TTS Say</title>
+<style>
+  :root {
+    --bg: #111118;
+    --surface: #1a1a2e;
+    --surface-hi: #222240;
+    --border: #2a2a42;
+    --text: #e8e8f0;
+    --muted: #6e6e8a;
+    --accent: #7c5cfc;
+    --accent-hi: #6a48e8;
+    --accent-dim: rgba(124, 92, 252, .12);
+    --green: #22c55e;
+    --green-hi: #1ca74f;
+    --red: #ef4444;
+    --yellow: #fbbf24;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  *:not(textarea) { user-select: none; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+    overflow-y: auto;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .titlebar {
+    -webkit-app-region: drag;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: .3px;
+    padding-top: 6px;
+    flex-shrink: 0;
+  }
+
+  .container {
+    padding: 0 20px 24px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    color: var(--muted);
+  }
+
+  .badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    letter-spacing: .3px;
+  }
+  .badge-ok   { background: rgba(34,197,94,.15); color: var(--green); }
+  .badge-warn { background: rgba(251,191,36,.12); color: var(--yellow); }
+
+  .voice-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  select {
+    flex: 1;
+    background: var(--surface-hi);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    padding: 7px 28px 7px 10px;
+    outline: none;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%236e6e8a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    transition: border-color .15s;
+  }
+  select:focus { border-color: var(--accent); }
+
+  #lang { flex: 0 0 150px; }
+  #voice { flex: 1; }
+
+  .voice-sample {
+    font-size: 11px;
+    color: var(--muted);
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .drop-zone {
+    position: relative;
+    margin-bottom: 12px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 140px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.55;
+    padding: 12px 14px;
+    resize: vertical;
+    outline: none;
+    font-family: inherit;
+    transition: border-color .15s;
+    user-select: text;
+  }
+  textarea::placeholder { color: var(--muted); }
+  textarea:focus { border-color: var(--accent); }
+
+  .drop-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: var(--accent-dim);
+    border: 2px dashed var(--accent);
+    border-radius: 8px;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .drop-zone.dragover .drop-overlay { display: flex; }
+  .drop-zone.dragover textarea { border-color: var(--accent); border-style: dashed; }
+
+  .text-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -6px;
+    margin-bottom: 12px;
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: background .15s;
+  }
+  .link-btn:hover { background: var(--accent-dim); }
+
+  .control-row {
+    display: grid;
+    grid-template-columns: 56px 1fr 66px;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .control-row:last-child { margin-bottom: 0; }
+
+  .control-row label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .val {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2.5px solid var(--bg);
+    box-shadow: 0 1px 6px rgba(0,0,0,.35);
+    transition: transform .1s, box-shadow .1s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.12);
+    box-shadow: 0 1px 8px rgba(124,92,252,.4);
+  }
+  input[type="range"]:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+  }
+  input[type="range"]:disabled::-webkit-slider-thumb {
+    background: var(--muted);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .format-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .format-row label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .format-row select { flex: 0 0 160px; }
+
+  .ffmpeg-warn {
+    font-size: 11px;
+    color: var(--yellow);
+    background: rgba(251,191,36,.08);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+  .ffmpeg-warn code {
+    background: rgba(251,191,36,.12);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .12s ease;
+    outline: none;
+    letter-spacing: .2px;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+  .btn-play {
+    background: var(--green);
+    color: #fff;
+    min-width: 110px;
+  }
+  .btn-play:hover:not(:disabled) { background: var(--green-hi); }
+
+  .btn-stop {
+    background: var(--red);
+    color: #fff;
+    min-width: 110px;
+  }
+  .btn-stop:hover:not(:disabled) { background: #dc2626; }
+
+  .btn-save {
+    background: var(--accent);
+    color: #fff;
+    flex: 1;
+  }
+  .btn-save:hover:not(:disabled) { background: var(--accent-hi); }
+
+  .status {
+    margin-top: 12px;
+    font-size: 12px;
+    min-height: 18px;
+    color: var(--muted);
+    user-select: text;
+    transition: color .2s;
+  }
+  .status.error { color: var(--red); }
+  .status.success { color: var(--green); }
+  .status.info { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="titlebar">TTS Say</div>
+
+<div class="container">
+
+  <div class="section">
+    <div class="section-head"><span class="section-title">Voice</span></div>
+    <div class="voice-row">
+      <select id="lang"></select>
+      <select id="voice"></select>
+    </div>
+    <div class="voice-sample" id="sample"></div>
+  </div>
+
+  <div class="drop-zone" id="drop-zone">
+    <textarea id="text" placeholder="Type or paste text here, or drop a .txt file..." rows="7"></textarea>
+    <div class="drop-overlay">Drop text file here</div>
+  </div>
+  <div class="text-actions">
+    <button class="link-btn" id="open-file-btn">Open text file...</button>
+  </div>
+
+  <div class="section">
+    <div class="section-head"><span class="section-title">Speech</span></div>
+    <div class="control-row">
+      <label>Rate</label>
+      <input type="range" id="rate" min="50" max="500" value="200" step="5">
+      <span class="val" id="rate-val">200 wpm</span>
+    </div>
+  </div>
+
+  <div class="section" id="fx-section">
+    <div class="section-head">
+      <span class="section-title">Audio Effects</span>
+      <span class="badge" id="ffmpeg-badge"></span>
+    </div>
+    <div class="ffmpeg-warn" id="ffmpeg-warn" style="display:none">
+      FFmpeg not found. Install it for audio effects and format options:<br>
+      <code>brew install ffmpeg</code>
+    </div>
+    <div class="control-row">
+      <label>Speed</label>
+      <input type="range" id="speed" min="0.25" max="3" value="1" step="0.05">
+      <span class="val" id="speed-val">1.00x</span>
+    </div>
+    <div class="control-row">
+      <label>Pitch</label>
+      <input type="range" id="pitch" min="0.5" max="2" value="1" step="0.05">
+      <span class="val" id="pitch-val">1.00x</span>
+    </div>
+    <div class="control-row">
+      <label>Loop</label>
+      <input type="range" id="loop" min="0" max="300" value="0" step="1">
+      <span class="val" id="loop-val">off</span>
+    </div>
+  </div>
+
+  <div class="format-row">
+    <label>Output</label>
+    <select id="format">
+      <option value="mp3">MP3</option>
+      <option value="m4a">M4A (AAC)</option>
+      <option value="wav">WAV</option>
+      <option value="aiff">AIFF</option>
+      <option value="ogg">OGG (Vorbis)</option>
+    </select>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-play" id="play-btn">&#9654; Play</button>
+    <button class="btn btn-stop" id="stop-btn" style="display:none">&#9632; Stop</button>
+    <button class="btn btn-save" id="save-btn">Save Audio...</button>
+  </div>
+
+  <div class="status" id="status"></div>
+
+</div>
+
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+
+  let voices = [];
+  let ffmpegOk = false;
+
+  const data = await window.api.getInitData();
+  voices = data.voices;
+  ffmpegOk = data.ffmpegAvailable;
+
+  // ── Language names ──────────────────────
+  const langNames = {
+    ar: 'Arabic', bg: 'Bulgarian', ca: 'Catalan', cs: 'Czech',
+    da: 'Danish', de: 'German', el: 'Greek', en: 'English',
+    es: 'Spanish', fi: 'Finnish', fr: 'French', he: 'Hebrew',
+    hi: 'Hindi', hr: 'Croatian', hu: 'Hungarian', id: 'Indonesian',
+    it: 'Italian', ja: 'Japanese', ko: 'Korean', ms: 'Malay',
+    nb: 'Norwegian', nl: 'Dutch', pl: 'Polish', pt: 'Portuguese',
+    ro: 'Romanian', ru: 'Russian', sk: 'Slovak', sv: 'Swedish',
+    th: 'Thai', tr: 'Turkish', uk: 'Ukrainian', vi: 'Vietnamese',
+    zh: 'Chinese',
+  };
+  function langLabel(locale) {
+    const code = locale.split('_')[0];
+    return langNames[code] || code.toUpperCase();
+  }
+
+  // ── Voices ─────────────────────────────
+  function initVoices() {
+    voices.sort((a, b) => a.name.localeCompare(b.name));
+
+    const langs = [...new Set(voices.map(v => v.locale.split('_')[0]))];
+    langs.sort((a, b) => {
+      if (a === 'en') return -1;
+      if (b === 'en') return 1;
+      return langLabel(a).localeCompare(langLabel(b));
+    });
+
+    const langSel = $('lang');
+    for (const code of langs) {
+      const opt = document.createElement('option');
+      opt.value = code;
+      opt.textContent = langLabel(code);
+      langSel.appendChild(opt);
+    }
+
+    langSel.value = 'en';
+    langSel.addEventListener('change', () => populateVoices());
+    $('voice').addEventListener('change', updateVoiceInfo);
+
+    populateVoices();
+  }
+
+  function populateVoices(preferName) {
+    const langCode = $('lang').value;
+    const filtered = voices.filter(v => v.locale.startsWith(langCode));
+    const sel = $('voice');
+    sel.innerHTML = '';
+
+    const pick = preferName
+      ? filtered.find(v => v.name === preferName)
+      : filtered.find(v => v.name === 'Samantha') || filtered[0];
+
+    for (const v of filtered) {
+      const opt = document.createElement('option');
+      opt.value = v.name;
+      const region = v.locale.includes('_') ? ` (${v.locale.split('_')[1]})` : '';
+      opt.textContent = v.name + region;
+      if (pick && v.name === pick.name) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    updateVoiceInfo();
+  }
+
+  function updateVoiceInfo() {
+    const v = voices.find(v => v.name === $('voice').value);
+    if (!v) return;
+    $('sample').textContent = `"${v.sample}"`;
+  }
+
+  // ── FFmpeg / Effects ───────────────────
+  function initFx() {
+    const badge = $('ffmpeg-badge');
+    if (ffmpegOk) {
+      badge.textContent = 'ffmpeg';
+      badge.className = 'badge badge-ok';
+    } else {
+      badge.textContent = 'ffmpeg missing';
+      badge.className = 'badge badge-warn';
+      $('ffmpeg-warn').style.display = 'block';
+      for (const id of ['speed', 'pitch', 'loop']) $(id).disabled = true;
+      $('format').innerHTML = '<option value="aiff">AIFF</option>';
+    }
+  }
+
+  // ── Sliders ────────────────────────────
+  const sliderDefs = [
+    { id: 'rate',  fmt: v => `${v} wpm` },
+    { id: 'speed', fmt: v => `${Number(v).toFixed(2)}x` },
+    { id: 'pitch', fmt: v => `${Number(v).toFixed(2)}x` },
+    { id: 'loop',  fmt: v => v === '0' ? 'off' : `${v}s` },
+  ];
+
+  function initSliders() {
+    for (const { id, fmt } of sliderDefs) {
+      const input = $(id);
+      const val = $(`${id}-val`);
+      const update = () => {
+        val.textContent = fmt(input.value);
+        fillSlider(input);
+      };
+      input.addEventListener('input', update);
+      input.addEventListener('dblclick', () => {
+        input.value = input.defaultValue;
+        input.dispatchEvent(new Event('input'));
+      });
+      update();
+    }
+  }
+
+  function fillSlider(input) {
+    const min = parseFloat(input.min), max = parseFloat(input.max);
+    const pct = ((parseFloat(input.value) - min) / (max - min)) * 100;
+    const color = input.disabled ? 'var(--muted)' : 'var(--accent)';
+    input.style.background =
+      `linear-gradient(to right, ${color} 0%, ${color} ${pct}%, var(--border) ${pct}%, var(--border) 100%)`;
+  }
+
+  // ── Drop zone ──────────────────────────
+  function initDropZone() {
+    const zone = $('drop-zone');
+    const ta = $('text');
+
+    ['dragenter', 'dragover'].forEach(ev =>
+      zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('dragover'); })
+    );
+    ['dragleave', 'drop'].forEach(ev =>
+      zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('dragover'); })
+    );
+
+    zone.addEventListener('drop', async e => {
+      const file = e.dataTransfer.files[0];
+      if (file && (file.type.startsWith('text/') || /\.(txt|md|text)$/i.test(file.name))) {
+        ta.value = await file.text();
+        setStatus(`Loaded ${file.name}`, 'info');
+      }
+    });
+
+    $('open-file-btn').addEventListener('click', async () => {
+      const text = await window.api.readFile();
+      if (text != null) {
+        ta.value = text;
+        setStatus('File loaded', 'info');
+      }
+    });
+  }
+
+  // ── Buttons ────────────────────────────
+  function initButtons() {
+    $('play-btn').addEventListener('click', handlePlay);
+    $('stop-btn').addEventListener('click', handleStop);
+    $('save-btn').addEventListener('click', handleSave);
+  }
+
+  function getOpts() {
+    return {
+      text: $('text').value.trim(),
+      voice: $('voice').value,
+      rate: Number($('rate').value),
+      speed: Number($('speed').value),
+      pitch: Number($('pitch').value),
+      loopDuration: Number($('loop').value),
+      format: $('format').value,
+    };
+  }
+
+  async function handlePlay() {
+    const opts = getOpts();
+    if (!opts.text) return setStatus('Enter some text first.', 'error');
+    setBusy(true, true);
+    setStatus('Generating speech...', 'info');
+    try {
+      await window.api.speak(opts);
+      setStatus('Playback complete.', 'success');
+    } catch (err) {
+      if (!err.message?.includes('exited')) setStatus(`Error: ${err.message}`, 'error');
+      else setStatus('Stopped.', '');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStop() {
+    await window.api.stop();
+    setBusy(false);
+    setStatus('Stopped.', '');
+  }
+
+  async function handleSave() {
+    const opts = getOpts();
+    if (!opts.text) return setStatus('Enter some text first.', 'error');
+    setBusy(true, false);
+    setStatus('Saving...', 'info');
+    try {
+      const result = await window.api.save(opts);
+      if (result.cancelled) setStatus('', '');
+      else setStatus(`Saved to ${result.filePath}`, 'success');
+    } catch (err) {
+      setStatus(`Error: ${err.message}`, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function setBusy(val, showStop) {
+    $('play-btn').style.display = val && showStop ? 'none' : '';
+    $('stop-btn').style.display = val && showStop ? '' : 'none';
+    $('play-btn').disabled = val;
+    $('save-btn').disabled = val;
+  }
+
+  function setStatus(msg, type) {
+    const el = $('status');
+    el.textContent = msg;
+    el.className = `status ${type || ''}`;
+  }
+
+  // ── Boot ───────────────────────────────
+  initVoices();
+  initFx();
+  initSliders();
+  initDropZone();
+  initButtons();
+})();
+</script>
+
+</body>
+</html>

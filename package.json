@@ -1,0 +1,32 @@
+{
+  "name": "tts-say",
+  "version": "1.0.0",
+  "description": "macOS text-to-speech app with audio effects",
+  "author": "R3D347HR4Y",
+  "main": "main.js",
+  "scripts": {
+    "start": "ELECTRON_RUN_AS_NODE= electron .",
+    "dist": "electron-builder --mac && codesign --force --deep --sign - 'dist/mac-arm64/TTS Say.app'",
+    "pack": "electron-builder --mac --dir && codesign --force --deep --sign - 'dist/mac-arm64/TTS Say.app'"
+  },
+  "build": {
+    "appId": "com.r3d347hr4y.ttssay",
+    "copyright": "Copyright © 2026 R3D347HR4Y",
+    "productName": "TTS Say",
+    "extraResources": [
+      {
+        "from": "ffmpeg-bundle",
+        "to": "ffmpeg-bundle"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "target": "dmg",
+      "identity": null
+    }
+  },
+  "devDependencies": {
+    "electron": "^41.1.0",
+    "electron-builder": "^26.8.1"
+  }
+}
